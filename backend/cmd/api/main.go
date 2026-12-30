@@ -29,7 +29,7 @@ func main() {
 
 	const address = ":8080"
 	log.Printf("API berjalan di %s", address)
-	if err := http.ListenAndServe(address, routes.NewRouter()); err != nil {
+	if err := http.ListenAndServe(address, routes.NewRouter(db)); err != nil {
 		log.Fatalf("server berhenti: %v", err)
 	}
 }

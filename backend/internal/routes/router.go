@@ -1,26 +1,63 @@
-﻿package routes
+package routes
 
 import (
+	"database/sql"
 	"encoding/json"
 	"log"
 	"net/http"
+
+	"erec/m/internal/handler"
+	"erec/m/internal/repository"
+	"erec/m/internal/service"
 
 	"github.com/go-chi/chi/v5"
 )
 
 // NewRouter mendaftarkan semua route HTTP aplikasi.
-func NewRouter() http.Handler {
+func NewRouter(db *sql.DB) http.Handler {
 	r := chi.NewRouter()
 
 	// Route umum untuk mengecek apakah API hidup.
 	r.Get("/health", healthHandler)
 
+	// Setup dependency chain: repository -> service -> handler
+	roleRepo := repository.NewRoleRepository(db)
+	roleSvc := service.NewRoleService(roleRepo)
+	roleHandler := handler.NewRoleHandler(roleSvc)
+	userRoleRepo := repository.NewUserRoleRepository(db)
+	userRoleSvc := service.NewUserRoleService(userRoleRepo)
+	userRoleHandler := handler.NewUserRoleHandler(userRoleSvc)
+	userRepo := repository.NewUserRepository(db)
+	userSvc := service.NewUserService(userRepo)
+	userHandler := handler.NewUserHandler(userSvc)
+	departmentRepo := repository.NewDepartmentRepository(db)
+	departmentSvc := service.NewDepartmentService(departmentRepo)
+	departmentHandler := handler.NewDepartmentHandler(departmentSvc)
+
 	// Route fitur dikelompokkan di bawah /api/v1.
-	// Setelah handler tersedia, daftarkan route di dalam group ini, misalnya:
-	// r.Route("/api/v1", func(r chi.Router) {
-	//     r.Post("/auth/login", authHandler.Login)
-	//     r.Get("/jobs", jobHandler.List)
-	// })
+	r.Route("/api/v1", func(r chi.Router) {
+		r.Route("/roles", func(r chi.Router) {
+			r.Post("/", roleHandler.Create)
+		})
+
+		r.Route("/users", func(r chi.Router) {
+			r.Post("/", userHandler.Create)
+		})
+
+		r.Route("/departments", func(r chi.Router) {
+			r.Post("/", departmentHandler.Create)
+		})
+
+		r.Route("/users/{userID}/roles", func(r chi.Router) {
+			r.Post("/", userRoleHandler.Create)
+			r.Get("/", userRoleHandler.ListByUserID)
+		})
+
+		r.Route("/user-roles/{userRoleID}", func(r chi.Router) {
+			r.Put("/", userRoleHandler.UpdateRole)
+			r.Delete("/", userRoleHandler.Delete)
+		})
+	})
 
 	return r
 }
