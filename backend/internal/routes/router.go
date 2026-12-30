@@ -30,9 +30,15 @@ func NewRouter(db *sql.DB) http.Handler {
 	userRepo := repository.NewUserRepository(db)
 	userSvc := service.NewUserService(userRepo)
 	userHandler := handler.NewUserHandler(userSvc)
+	// Department routes
 	departmentRepo := repository.NewDepartmentRepository(db)
 	departmentSvc := service.NewDepartmentService(departmentRepo)
 	departmentHandler := handler.NewDepartmentHandler(departmentSvc)
+	// Position Routes
+	positionRepo := repository.NewPositionRepository(db)
+	positionSvc := service.NewPositionService(positionRepo)
+	positionHander := handler.NewPositionHander(positionSvc)
+
 
 	// Route fitur dikelompokkan di bawah /api/v1.
 	r.Route("/api/v1", func(r chi.Router) {
@@ -59,6 +65,13 @@ func NewRouter(db *sql.DB) http.Handler {
 		r.Route("/user-roles/{userRoleID}", func(r chi.Router) {
 			r.Put("/", userRoleHandler.UpdateRole)
 			r.Delete("/", userRoleHandler.Delete)
+		})
+
+		r.Route("/positions", func(r chi.Router) {
+			r.Post("/create", positionHander.Create)
+			r.Get("/{id}", positionHander.GetByID)
+			r.Put("/{id}/update", positionHander.UpdatePosition)
+			r.Delete("/{id}/delete", positionHander.Delete)
 		})
 
 	})
