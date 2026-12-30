@@ -45,7 +45,10 @@ func NewRouter(db *sql.DB) http.Handler {
 		})
 
 		r.Route("/departments", func(r chi.Router) {
-			r.Post("/", departmentHandler.Create)
+			r.Post("/create", departmentHandler.Create)
+			r.Get("/{id}", departmentHandler.GetByID)
+			r.Put("/{id}/update", departmentHandler.UpdateDepartment)
+			r.Delete("/{id}/delete", departmentHandler.Delete)
 		})
 
 		r.Route("/users/{userID}/roles", func(r chi.Router) {
@@ -57,6 +60,7 @@ func NewRouter(db *sql.DB) http.Handler {
 			r.Put("/", userRoleHandler.UpdateRole)
 			r.Delete("/", userRoleHandler.Delete)
 		})
+
 	})
 
 	return r

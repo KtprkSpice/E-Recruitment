@@ -1,6 +1,7 @@
 package service
 
 import (
+	"database/sql"
 	"erec/m/internal/model"
 	"erec/m/internal/repository"
 	"errors"
@@ -9,12 +10,13 @@ import (
 
 var errDepartmentNameRequired = errors.New("department name is required")
 var errDepartmentFieldsRequired = errors.New("department fields are required")
+var ErrDepartmentNotFound = errors.New("department not found")
 
 type DepartmentService struct {
-	repo *repository.DepartmentReppository
+	repo *repository.DepartmentRepository
 }
 
-func NewDepartmentService(repo *repository.DepartmentReppository) *DepartmentService {
+func NewDepartmentService(repo *repository.DepartmentRepository) *DepartmentService {
 	return &DepartmentService{repo: repo}
 }
 
@@ -26,15 +28,20 @@ func (s *DepartmentService) Create(department *model.Department) error {
 	return s.repo.Create(department)
 }
 
-func (s *DepartmentService) ListDepartmentByID(department *model.Department) ([]model.Department, error) {
-	if department.ID == 0 || department.Code == "" {
+func (s *DepartmentService) GetByID(id uint) (*model.Department, error) {
+	if id == 0 {
 		return nil, errDepartmentFieldsRequired
 	}
-	return s.repo.ListDepartmentByID(department.ID)
+	department, err := s.repo.GetByID(id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrDepartmentNotFound
+	}
+	return department, err
 }
 
 func (s *DepartmentService) UpdateDepartment(department *model.Department) (bool, error) {
-	if department.ID == 0 || department.Code == "" || department.ManagerID == 0 {
+	department.Name = strings.TrimSpace(department.Name)
+	if department.ID == 0 || department.Name == "" {
 		return false, errDepartmentFieldsRequired
 	}
 	return s.repo.UpdateDepartment(department)

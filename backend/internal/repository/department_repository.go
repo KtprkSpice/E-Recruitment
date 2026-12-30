@@ -9,15 +9,15 @@ import (
 	"fmt"
 )
 
-type DepartmentReppository struct {
+type DepartmentRepository struct {
 	db *sql.DB
 }
 
-func NewDepartmentRepository(db *sql.DB) *DepartmentReppository {
-	return &DepartmentReppository{db: db}
+func NewDepartmentRepository(db *sql.DB) *DepartmentRepository {
+	return &DepartmentRepository{db: db}
 }
 
-func (r *DepartmentReppository) Create(department *model.Department) (returnErr error) {
+func (r *DepartmentRepository) Create(department *model.Department) (returnErr error) {
 	token := make([]byte, 16)
 	if _, err := rand.Read(token); err != nil {
 		return err
@@ -66,38 +66,69 @@ func (r *DepartmentReppository) Create(department *model.Department) (returnErr 
 	return tx.Commit()
 }
 
-func (r *DepartmentReppository) ListDepartmentByID(departmentID uint) ([]model.Department, error) {
-	rows, err := r.db.Query(`SELECT id, code, name, description, manager_id, created_at FROM departments WHERE id = ? ORDER BY code`, departmentID)
+func (r *DepartmentRepository) GetByID(departmentID uint) (*model.Department, error) {
+	var department model.Department
+	var description sql.NullString
+	var managerID sql.NullInt64
+	err := r.db.QueryRow(
+		`SELECT id, code, name, description, manager_id, created_at
+		 FROM departments WHERE id = ? AND deleted_at IS NULL`,
+		departmentID,
+	).Scan(
+		&department.ID,
+		&department.Code,
+		&department.Name,
+		&description,
+		&managerID,
+		&department.CreatedAt,
+	)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-
-	departments := make([]model.Department, 0)
-	for rows.Next() {
-		var department model.Department
-		if err := rows.Scan(&department.ID, &department.Code, &department.Name, &department.Description, &department.ManagerID, &department.CreatedAt); err != nil {
-			return nil, err
-		}
-		departments = append(departments, department)
+	if description.Valid {
+		department.Description = description.String
 	}
-	if err := rows.Err(); err != nil {
-		return nil, err
+	if managerID.Valid {
+		department.ManagerID = uint(managerID.Int64)
 	}
-	return departments, nil
+	return &department, nil
 }
 
-func (r *DepartmentReppository) UpdateDepartment(department *model.Department) (bool, error) {
-	res, err := r.db.Exec(`UPDATE departments SET code = ?, name = ?, description = ?, manager_id = ?`, department.Code, department.Name, department.Description, department.ManagerID)
+func (r *DepartmentRepository) UpdateDepartment(department *model.Department) (bool, error) {
+	var managerID sql.NullInt64
+	if department.ManagerID != 0 {
+		managerID = sql.NullInt64{Int64: int64(department.ManagerID), Valid: true}
+	}
+
+	res, err := r.db.Exec(
+		`UPDATE departments
+		 SET name = ?, description = ?, manager_id = ?
+		 WHERE id = ? AND deleted_at IS NULL`,
+		department.Name,
+		department.Description,
+		managerID,
+		department.ID,
+	)
 	if err != nil {
 		return false, err
 	}
 	count, err := res.RowsAffected()
-	return count > 0, err
+	if err != nil {
+		return false, err
+	}
+	if count > 0 {
+		return true, nil
+	}
+
+	var exists bool
+	if err := r.db.QueryRow(`SELECT EXISTS (SELECT 1 FROM departments WHERE id = ? AND deleted_at IS NULL)`, department.ID).Scan(&exists); err != nil {
+		return false, err
+	}
+	return exists, nil
 }
 
-func (r *DepartmentReppository) Delete(id uint) (bool, error) {
-	res, err := r.db.Exec(`DELETE FROM departments WHERE id = ?`, id)
+func (r *DepartmentRepository) Delete(id uint) (bool, error) {
+	res, err := r.db.Exec(`UPDATE departments SET deleted_at = CURRENT_TIMESTAMP WHERE id = ? AND deleted_at IS NULL`, id)
 	if err != nil {
 		return false, err
 	}
