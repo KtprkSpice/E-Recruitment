@@ -42,6 +42,10 @@ func NewRouter(db *sql.DB) http.Handler {
 	employeeRepo := repository.NewEmployeeRepository(db)
 	employeeSvc := service.NewEmployeeService(employeeRepo)
 	employeeHandler := handler.NewEmployeeHandler(employeeSvc)
+	// Candidates routes
+	caniddateRepo := repository.NewCandidateRepository(db)
+	candidateSvc := service.NewCandidateService(caniddateRepo)
+	candidateHandler := handler.NewCandidateHandler(candidateSvc)
 
 
 	// Route fitur dikelompokkan di bawah /api/v1.
@@ -83,6 +87,13 @@ func NewRouter(db *sql.DB) http.Handler {
 			r.Get("/{id}", employeeHandler.GetByID)
 			r.Put("/{id}", employeeHandler.UpdateEmployee)
 			r.Delete("/{id}", employeeHandler.Delete)
+		})
+
+		r.Route("/candidate", func(r chi.Router) {
+			r.Post("/create", candidateHandler.Create)
+			r.Get("/{id}", candidateHandler.GetByID)
+			r.Put("/{id}", candidateHandler.UpdateCandidate)
+			r.Delete("/{id}", candidateHandler.Delete)
 		})
 
 	})
